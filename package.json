@@ -1,0 +1,16 @@
+{
+  "name": "bookmarker",
+  "version": "1.0.0",
+  "description": "Calm, minimal bookmark manager backed by Neon PostgreSQL and vanilla JS",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "migrate": "node db/migrate.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1"
+  }
+}
