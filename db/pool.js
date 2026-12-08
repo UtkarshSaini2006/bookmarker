@@ -1,3 +1,4 @@
+import { attachDatabasePool } from '@vercel/functions';
 import pg from 'pg';
 import { loadEnv } from './env.js';
 
@@ -7,7 +8,7 @@ const { Pool } = pg;
 
 if (!process.env.DATABASE_URL) {
   throw new Error(
-    'DATABASE_URL is missing. Run `neon link` or copy .env.example to .env.local with your Neon connection string.'
+    'DATABASE_URL is missing. Set it in Vercel Environment Variables or run `neon link` locally.'
   );
 }
 
@@ -20,6 +21,8 @@ export const pool = new Pool({
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 25_000,
 });
+
+attachDatabasePool(pool);
 
 // Prevent idle client disconnects (e.g., Neon scale-to-zero) from crashing the server.
 pool.on('error', (err) => {
