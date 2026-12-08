@@ -7,6 +7,7 @@ const state = {
   openFolders: new Set(['root']),
   editingItem: null,
   loading: true,
+  loadError: null,
 };
 
 /* ═══════════════════════════════════════
@@ -20,12 +21,23 @@ function setSyncStatus(mode, text) {
 }
 
 async function apiRequest(path, options = {}) {
+  if (window.location.protocol === 'file:') {
+    throw new Error('Open http://localhost:3000 after running "npm start" (not file://).');
+  }
+
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   });
-  const payload = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  const payload = contentType.includes('application/json')
+    ? await res.json().catch(() => ({}))
+    : {};
+
   if (!res.ok) {
+    if (res.status === 404 && !contentType.includes('application/json')) {
+      throw new Error('API not reachable here. Run "npm start" and open http://localhost:3000.');
+    }
     throw new Error(payload.error || `Request failed (${res.status})`);
   }
   return payload;
@@ -33,7 +45,8 @@ async function apiRequest(path, options = {}) {
 
 async function loadFromDatabase() {
   state.loading = true;
-  setSyncStatus('saving', 'Loading…');
+  state.loadError = null;
+  setSyncStatus('saving', 'Connecting…');
   renderContent();
 
   try {
@@ -49,9 +62,10 @@ async function loadFromDatabase() {
     checkLegacyLocalStorage();
   } catch (err) {
     state.loading = false;
+    state.loadError = err.message || 'Could not reach database';
     setSyncStatus('error', 'Connection issue');
     render();
-    toast(err.message || 'Could not reach database', 'error');
+    toast(state.loadError, 'error');
   }
 }
 
@@ -351,6 +365,17 @@ function renderContent() {
 
   if (state.loading) {
     container.innerHTML = emptyHTML('Loading your bookmarks…', 'Connecting to Neon PostgreSQL');
+    return;
+  }
+
+  if (state.loadError) {
+    container.innerHTML = `
+      ${emptyHTML('Connection issue', state.loadError)}
+      <div style="display:flex;justify-content:center;margin-top:-64px;">
+        <button class="btn primary" id="retryLoadBtn" type="button">Retry Connection</button>
+      </div>
+    `;
+    document.getElementById('retryLoadBtn').addEventListener('click', loadFromDatabase);
     return;
   }
 
